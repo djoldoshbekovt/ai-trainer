@@ -46,67 +46,71 @@ class _QuizView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(
-        context.t.quiz.screenTitle,
-        style: context.theme.style((t) => t.title2.copyWith(fontWeight: FontWeight.w500), (c) => c.black),
-      ),
-    ),
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: BlocConsumer<QuizBloc, QuizState>(
-          listenWhen: (previous, current) =>
-              previous.hintStatus != current.hintStatus && (current.hintStatus.isFailure || current.hintStatus.isDone),
-          listener: (context, state) {
-            final hintStatus = state.hintStatus;
-            final message = hintStatus.message?.text;
-
-            if (hintStatus.isFailure && message != null && message.isNotEmpty) {
-              ScaffoldMessenger.of(context).showErrorSnackbar(message);
-              return;
-            }
-
-            final hintText = hintStatus.data;
-            if (hintStatus.isDone && hintText != null && hintText.isNotEmpty) {
-              showDialog<void>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: Text(context.t.quiz.hintButton),
-                  content: Text(hintText),
-                  actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK'))],
-                ),
-              );
-            }
-          },
-          builder: (context, state) {
-            final status = state.status;
-
-            if (status.isLoading && state.currentQuestion == null && !state.isCompleted) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            if (status.isFailure) {
-              final message = status.message?.text ?? context.t.quiz.loadError;
-              return ErrorContent(
-                message: message,
-                onRetry: () => context.read<QuizBloc>().add(const QuizLoadRequested()),
-              );
-            }
-
-            if (state.isCompleted) {
-              return QuizCompletedContent(state: state);
-            }
-
-            final question = state.currentQuestion;
-            if (question == null) {
-              return Center(child: Text(context.t.quiz.noQuestions));
-            }
-
-            return QuizQuestionContent(state: state, question: question);
-          },
+        appBar: AppBar(
+          title: Text(
+            context.t.quiz.screenTitle,
+            style: context.theme.style((t) => t.title2.copyWith(fontWeight: FontWeight.w500), (c) => c.black),
+          ),
         ),
-      ),
-    ),
-  );
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: BlocConsumer<QuizBloc, QuizState>(
+              listenWhen: (previous, current) =>
+                  previous.hintStatus != current.hintStatus && (current.hintStatus.isFailure || current.hintStatus.isDone),
+              listener: _onHintStatusChanged,
+              builder: _buildBody,
+            ),
+          ),
+        ),
+      );
+
+  void _onHintStatusChanged(BuildContext context, QuizState state) {
+    final hintStatus = state.hintStatus;
+    final message = hintStatus.message?.text;
+
+    if (hintStatus.isFailure && message != null && message.isNotEmpty) {
+      ScaffoldMessenger.of(context).showErrorSnackbar(message);
+      return;
+    }
+
+    final hintText = hintStatus.data;
+    if (hintStatus.isDone && hintText != null && hintText.isNotEmpty) {
+      showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(context.t.quiz.hintButton),
+          content: Text(hintText),
+          actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK'))],
+        ),
+      );
+    }
+  }
+
+  Widget _buildBody(BuildContext context, QuizState state) {
+    final status = state.status;
+
+    if (status.isLoading && state.currentQuestion == null && !state.isCompleted) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (status.isFailure) {
+      final message = status.message?.text ?? context.t.quiz.loadError;
+      return ErrorContent(
+        message: message,
+        onRetry: () => context.read<QuizBloc>().add(const QuizLoadRequested()),
+      );
+    }
+
+    if (state.isCompleted) {
+      return QuizCompletedContent(state: state);
+    }
+
+    final question = state.currentQuestion;
+    if (question == null) {
+      return Center(child: Text(context.t.quiz.noQuestions));
+    }
+
+    return QuizQuestionContent(state: state, question: question);
+  }
 }
